@@ -1,0 +1,1012 @@
+"""
+🇻🇳 VIETNAM LIFE – Python/Streamlit (Single File)
+by PHUCRAM · Deploy: GitHub + Streamlit Cloud (miễn phí)
+"""
+import streamlit as st
+import random, json, os
+
+# ╔══════════════════════════════════════════════════════╗
+# ║                    GAME DATA                         ║
+# ╚══════════════════════════════════════════════════════╝
+TALENTS = [
+    {"id":"genius","name":"🌟 Thiên Tài","chance":0.03,"iqBonus":200,"eqBonus":80,"desc":"IQ tối đa 1000","iqGainMult":3.0,"iqMax":1000},
+    {"id":"smart", "name":"📚 Học Giỏi", "chance":0.22,"iqBonus":80, "eqBonus":30,"desc":"IQ tối đa 500", "iqGainMult":2.0,"iqMax":500},
+    {"id":"normal","name":"😊 Bình Thường","chance":0.55,"iqBonus":0, "eqBonus":0, "desc":"IQ tối đa 400", "iqGainMult":1.2,"iqMax":400},
+    {"id":"dumb",  "name":"😅 Học Yếu",  "chance":0.20,"iqBonus":-20,"eqBonus":-10,"desc":"IQ tối đa 200","iqGainMult":0.7,"iqMax":200},
+]
+FAMILIES = [
+    {"id":"poor2", "name":"Cực Nghèo",  "chance":0.10,"money":0,            "bonus":-50, "desc":"Không có tiền"},
+    {"id":"poor",  "name":"Nghèo",      "chance":0.20,"money":2_000_000,    "bonus":-20, "desc":"Sống bằng nghề nông"},
+    {"id":"normal","name":"Bình Thường","chance":0.35,"money":20_000_000,   "bonus":0,   "desc":"Đủ ăn đủ mặc"},
+    {"id":"okay",  "name":"Khá Giả",    "chance":0.20,"money":120_000_000,  "bonus":30,  "desc":"Có nhà cửa ổn định"},
+    {"id":"rich",  "name":"Giàu Có",    "chance":0.10,"money":600_000_000,  "bonus":60,  "desc":"Có doanh nghiệp"},
+    {"id":"vrich", "name":"Thượng Lưu", "chance":0.04,"money":2_000_000_000,"bonus":100, "desc":"Tài sản lớn"},
+    {"id":"elite", "name":"Tinh Hoa",   "chance":0.01,"money":8_000_000_000,"bonus":150, "desc":"Gia đình quyền lực"},
+]
+HOMETOWNS = ["Hà Nội","TP.HCM","Đà Nẵng","Hải Phòng","Cần Thơ","Huế","Nha Trang",
+             "Đà Lạt","Vũng Tàu","Quảng Ninh","Nghệ An","Thanh Hóa","Bình Dương","Đồng Nai"]
+SEASONS = [
+    {"id":0,"name":"Xuân 🌸","farmMult":1.1, "desc":"Mưa xuân, mùa màng tốt"},
+    {"id":1,"name":"Hè 🌞",  "farmMult":0.85,"desc":"Nắng hạn, năng suất giảm"},
+    {"id":2,"name":"Thu 🍂", "farmMult":1.2, "desc":"Thu hoạch bội thu"},
+    {"id":3,"name":"Đông ❄️","farmMult":0.9, "desc":"Lạnh giá, vật nuôi dễ bệnh"},
+]
+EDU_LEVELS = [
+    {"id":"mammon","name":"Mầm Non","icon":"🧸","ageStart":3,"duration":2,"reqPrev":None,
+     "gradBonus":{"iq":5,"eq":5,"happy":8},"schools":[
+        {"id":"mn_cong","name":"MN Công Lập",      "costYear":0,          "iq_gain":3,"eq_gain":3,"tier":1},
+        {"id":"mn_tu",  "name":"MN Hoa Hồng",       "costYear":3_000_000,  "iq_gain":4,"eq_gain":4,"tier":2},
+        {"id":"mn_qt",  "name":"MN Ánh Dương QT",   "costYear":15_000_000, "iq_gain":5,"eq_gain":5,"tier":3},
+    ]},
+    {"id":"tieu_hoc","name":"Tiểu Học","icon":"📖","ageStart":6,"duration":5,"reqPrev":None,
+     "gradBonus":{"iq":5,"eq":4},"schools":[
+        {"id":"th_cong",    "name":"TH Ngô Văn Sở",        "costYear":0,          "iq_gain":3,"eq_gain":3,"tier":1},
+        {"id":"th_le",      "name":"TH Lê Quý Đôn",         "costYear":3_000_000,  "iq_gain":4,"eq_gain":4,"tier":2},
+        {"id":"th_vinschool","name":"TH Vinschool",          "costYear":30_000_000, "iq_gain":7,"eq_gain":7,"tier":3},
+        {"id":"th_sis",     "name":"TH Singapore Intl",      "costYear":80_000_000, "iq_gain":9,"eq_gain":9,"tier":4,"minIQ":60},
+    ]},
+    {"id":"thcs","name":"THCS (Cấp 2)","icon":"📐","ageStart":11,"duration":4,"reqPrev":"tieu_hoc",
+     "gradBonus":{"iq":7,"eq":7},"schools":[
+        {"id":"thcs_cong","name":"THCS Nguyễn Trãi",     "costYear":500_000,    "iq_gain":3,"eq_gain":3,"tier":1},
+        {"id":"thcs_chu", "name":"THCS Chu Văn An",       "costYear":1_000_000,  "iq_gain":4,"eq_gain":4,"tier":2},
+        {"id":"thcs_le",  "name":"THCS Lê Quý Đôn",       "costYear":8_000_000,  "iq_gain":5,"eq_gain":5,"tier":3,"minIQ":65},
+        {"id":"thcs_ams", "name":"THCS HN-Amsterdam",      "costYear":50_000_000, "iq_gain":7,"eq_gain":7,"tier":4,"minIQ":80},
+    ]},
+    {"id":"thpt","name":"THPT (Cấp 3)","icon":"🏫","ageStart":15,"duration":3,"reqPrev":"thcs",
+     "gradBonus":{"iq":10,"eq":10},"schools":[
+        {"id":"thpt_cong","name":"THPT Công Lập",         "costYear":1_000_000,   "iq_gain":4,"eq_gain":4,"tier":1},
+        {"id":"thpt_chu", "name":"THPT Chu Văn An",        "costYear":2_000_000,   "iq_gain":5,"eq_gain":5,"tier":2,"minIQ":90},
+        {"id":"thpt_ams", "name":"THPT HN-Amsterdam",      "costYear":2_000_000,   "iq_gain":7,"eq_gain":7,"tier":3,"minIQ":110},
+        {"id":"thpt_ihs", "name":"THPT IHS Quốc Tế",       "costYear":120_000_000, "iq_gain":8,"eq_gain":8,"tier":4,"minIQ":75},
+    ]},
+    {"id":"trung_cap","name":"Trung Cấp","icon":"🔧","ageStart":16,"duration":2,"reqPrev":"thcs",
+     "gradBonus":{"iq":7,"eq":7},"schools":[
+        {"id":"tc_co_khi","name":"TC Nghề Hàn – Cơ Khí","costYear":2_000_000,"iq_gain":3,"eq_gain":3,"tier":1,"focus":"welding"},
+        {"id":"tc_dien",  "name":"TC Điện – Điện Tử",    "costYear":2_000_000,"iq_gain":3,"eq_gain":3,"tier":1,"focus":"electric"},
+        {"id":"tc_nau",   "name":"TC Nghề Nấu Ăn",        "costYear":2_000_000,"iq_gain":3,"eq_gain":3,"tier":1,"focus":"cook"},
+        {"id":"tc_cntt",  "name":"TC CNTT & Đồ Họa",      "costYear":3_000_000,"iq_gain":4,"eq_gain":4,"tier":2,"focus":"it"},
+    ]},
+    {"id":"cao_dang","name":"Cao Đẳng","icon":"📜","ageStart":18,"duration":2,"reqPrev":"thpt","reqIQ":50,
+     "gradBonus":{"iq":11,"eq":11},"schools":[
+        {"id":"cd_y",     "name":"CĐ Y Hà Nội",     "costYear":5_000_000,"iq_gain":5,"eq_gain":5,"tier":2,"focus":"nurse"},
+        {"id":"cd_kt",    "name":"CĐ Kinh Tế HN",    "costYear":4_000_000,"iq_gain":5,"eq_gain":5,"tier":1},
+        {"id":"cd_cnghe", "name":"CĐ Công Nghệ",     "costYear":4_000_000,"iq_gain":5,"eq_gain":5,"tier":2,"focus":"tech"},
+    ]},
+    {"id":"dai_hoc","name":"Đại Học","icon":"🎓","ageStart":18,"duration":4,"reqPrev":"thpt","reqIQ":98,
+     "gradBonus":{"iq":18,"eq":18},"schools":[
+        {"id":"dh_ktqd",  "name":"ĐH Kinh Tế QD",    "costYear":8_000_000,   "iq_gain":8, "eq_gain":8, "tier":2,"minIQ":110,"focus":"business"},
+        {"id":"dh_bach",  "name":"ĐH Bách Khoa HN",   "costYear":8_000_000,   "iq_gain":8, "eq_gain":8, "tier":3,"minIQ":115,"focus":"engineer"},
+        {"id":"dh_y",     "name":"ĐH Y Hà Nội",       "costYear":10_000_000,  "iq_gain":9, "eq_gain":9, "tier":3,"minIQ":130,"focus":"doctor"},
+        {"id":"dh_luat",  "name":"ĐH Luật HN",        "costYear":7_000_000,   "iq_gain":9, "eq_gain":9, "tier":2,"minIQ":108,"focus":"law"},
+        {"id":"dh_cnghe", "name":"ĐH Công Nghệ VNU",  "costYear":10_000_000,  "iq_gain":8, "eq_gain":8, "tier":3,"minIQ":110,"focus":"it"},
+        {"id":"dh_fpt",   "name":"ĐH FPT",             "costYear":30_000_000,  "iq_gain":9, "eq_gain":9, "tier":3,"minIQ":95, "focus":"it"},
+        {"id":"dh_rmit",  "name":"ĐH RMIT VN",         "costYear":150_000_000, "iq_gain":11,"eq_gain":11,"tier":4,"minIQ":108,"focus":"intl"},
+        {"id":"dh_full",  "name":"ĐH Fulbright VN",    "costYear":200_000_000, "iq_gain":13,"eq_gain":13,"tier":4,"minIQ":115,"focus":"intl"},
+    ]},
+    {"id":"thac_si","name":"Thạc Sĩ","icon":"👨‍🎓","ageStart":22,"duration":2,"reqPrev":"dai_hoc","reqIQ":130,
+     "gradBonus":{"iq":22,"eq":22},"schools":[
+        {"id":"ms_vnu","name":"ThS – ĐHQG HN",     "costYear":20_000_000,  "iq_gain":15,"eq_gain":15,"tier":3,"minIQ":145},
+        {"id":"ms_uk", "name":"ThS – UK/Australia", "costYear":500_000_000, "iq_gain":22,"eq_gain":22,"tier":4,"minIQ":138},
+        {"id":"ms_usa","name":"ThS – US/Canada",    "costYear":800_000_000, "iq_gain":25,"eq_gain":25,"tier":4,"minIQ":145},
+    ]},
+]
+JOBS = [
+    {"id":"worker",    "name":"🏭 Công Nhân",      "income":7_000_000, "minAge":18,"cat":"Phổ Thông","desc":"Nhà máy"},
+    {"id":"xe_om",     "name":"🛵 Xe Ôm/Grab",     "income":6_000_000, "minAge":18,"cat":"Phổ Thông","desc":"Chở khách"},
+    {"id":"phu_ho",    "name":"🏗️ Phụ Hồ",        "income":5_500_000, "minAge":18,"cat":"Phổ Thông","desc":"Xây dựng"},
+    {"id":"farmer",    "name":"👨‍🌾 Nông Dân",     "income":4_000_000, "minAge":18,"cat":"Phổ Thông","desc":"Trồng trọt"},
+    {"id":"taxi",      "name":"🚖 Tài Xế",          "income":8_000_000, "minAge":22,"cat":"Phổ Thông","desc":"Lái xe"},
+    {"id":"hair",      "name":"✂️ Thợ Cắt Tóc",   "income":7_000_000, "minAge":18,"cat":"Phổ Thông","desc":"Tiệm tóc"},
+    {"id":"vendor",    "name":"🥘 Bán Hàng Rong",  "income":3_500_000, "minAge":16,"cat":"Phổ Thông","desc":"Bán đồ ăn"},
+    {"id":"security",  "name":"🛡️ Bảo Vệ",        "income":5_500_000, "minAge":20,"cat":"Phổ Thông","desc":"Bảo vệ"},
+    {"id":"fisher",    "name":"🎣 Ngư Dân",         "income":9_000_000, "minAge":18,"cat":"Phổ Thông","desc":"Đánh cá"},
+    {"id":"thief",     "name":"🥷 Trộm Cắp",        "income":0,         "minAge":16,"cat":"Phổ Thông","desc":"Rủi ro cao"},
+    {"id":"welder",    "name":"⚙️ Thợ Hàn",       "income":12_000_000,"minAge":18,"cat":"Nghề","desc":"Hàn cơ khí","eduReq":"trung_cap","focus":"welding"},
+    {"id":"electrician","name":"⚡ Thợ Điện",      "income":13_000_000,"minAge":18,"cat":"Nghề","desc":"Lắp điện",  "eduReq":"trung_cap","focus":"electric"},
+    {"id":"chef",      "name":"👨‍🍳 Đầu Bếp",     "income":12_000_000,"minAge":18,"cat":"Nghề","desc":"Nhà hàng", "eduReq":"trung_cap","focus":"cook"},
+    {"id":"nurse",     "name":"💉 Y Tá",            "income":9_000_000, "minAge":20,"cat":"Cao Đẳng","desc":"Chăm sóc BN","eduReq":"cao_dang","req":{"iq":72}},
+    {"id":"accountant","name":"📊 Kế Toán",         "income":11_000_000,"minAge":20,"cat":"Cao Đẳng","desc":"Kế toán","eduReq":"cao_dang"},
+    {"id":"teacher",   "name":"👩‍🏫 Giáo Viên",   "income":13_000_000,"minAge":22,"cat":"Giáo Dục","desc":"Dạy học","eduReq":"dai_hoc","req":{"iq":140,"eq":110}},
+    {"id":"lecturer",  "name":"👨‍🏫 Giảng Viên ĐH","income":22_000_000,"minAge":24,"cat":"Giáo Dục","desc":"Giảng ĐH","eduReq":"thac_si","req":{"iq":250}},
+    {"id":"engineer",  "name":"👷 Kỹ Sư",          "income":20_000_000,"minAge":22,"cat":"Đại Học","desc":"Thi công","eduReq":"dai_hoc","focus":"engineer","req":{"iq":150}},
+    {"id":"it_dev",    "name":"💻 Lập Trình Viên", "income":28_000_000,"minAge":22,"cat":"Đại Học","desc":"Dev app","eduReq":"dai_hoc","focus":"it","req":{"iq":150}},
+    {"id":"doctor",    "name":"👨‍⚕️ Bác Sĩ",     "income":38_000_000,"minAge":24,"cat":"Đại Học","desc":"Khám bệnh","eduReq":"dai_hoc","focus":"doctor","req":{"iq":180}},
+    {"id":"lawyer",    "name":"⚖️ Luật Sư",        "income":32_000_000,"minAge":24,"cat":"Đại Học","desc":"Tư vấn PL","eduReq":"dai_hoc","focus":"law","req":{"iq":160,"eq":140}},
+    {"id":"banker",    "name":"🏦 Ngân Hàng",       "income":22_000_000,"minAge":22,"cat":"Đại Học","desc":"Nhân viên NH","eduReq":"dai_hoc","focus":"business","req":{"iq":130}},
+    {"id":"architect", "name":"🏛️ Kiến Trúc Sư",  "income":26_000_000,"minAge":22,"cat":"Đại Học","desc":"Thiết kế","eduReq":"dai_hoc","focus":"engineer","req":{"iq":160}},
+    {"id":"trader",    "name":"📈 Chứng Khoán",     "income":50_000_000,"minAge":22,"cat":"Đại Học","desc":"Giao dịch CK","eduReq":"dai_hoc","req":{"iq":200,"eq":180}},
+    {"id":"businessman","name":"💼 Giám Đốc DN",   "income":75_000_000,"minAge":28,"cat":"Đại Học","desc":"Doanh nghiệp","eduReq":"dai_hoc","req":{"iq":200,"eq":180}},
+    {"id":"police",    "name":"👮 Công An",          "income":16_000_000,"minAge":22,"cat":"Công An","desc":"Sĩ quan CA","eduReq":"dai_hoc","req":{"iq":130,"hp":65}},
+    {"id":"soldier",   "name":"🪖 Bộ Đội",          "income":7_000_000, "minAge":18,"cat":"Quân Đội","desc":"Nghĩa vụ QS","req":{"hp":65}},
+]
+FARM_ITEMS = [
+    {"id":"chicken","name":"🐔 Gà",  "icon":"🐔","cost":100_000,    "income":200_000,  "disease":"Cúm gia cầm","diseaseSeason":[1,3]},
+    {"id":"pig",    "name":"🐷 Lợn", "icon":"🐷","cost":2_000_000,  "income":1_500_000,"disease":"Dịch tả lợn","diseaseSeason":[3]},
+    {"id":"fish",   "name":"🐟 Cá",  "icon":"🐟","cost":500_000,    "income":400_000,  "disease":"Nhiễm khuẩn","diseaseSeason":[1]},
+    {"id":"veggie", "name":"🥬 Rau", "icon":"🥬","cost":50_000,     "income":150_000,  "disease":"Sâu bệnh",   "diseaseSeason":[1,2]},
+    {"id":"rice",   "name":"🌾 Lúa", "icon":"🌾","cost":200_000,    "income":300_000,  "disease":"Rầy nâu",    "diseaseSeason":[2]},
+    {"id":"cow",    "name":"🐄 Bò",  "icon":"🐄","cost":15_000_000, "income":5_000_000,"disease":"Lở mồm",     "diseaseSeason":[3,0]},
+]
+HOUSES = [
+    {"id":"rent",       "name":"Nhà Thuê",        "icon":"🏚️","cost":0,             "costYear":20_000_000,"happy":5},
+    {"id":"chung_cu",   "name":"Chung Cư Mini",   "icon":"🏢","cost":400_000_000,   "costYear":0,         "happy":12},
+    {"id":"chung_cu_cc","name":"Chung Cư Cao Cấp","icon":"🏙️","cost":1_500_000_000,"costYear":0,         "happy":20},
+    {"id":"nha_pho",    "name":"Nhà Phố",          "icon":"🏠","cost":3_000_000_000, "costYear":0,         "happy":28},
+    {"id":"nha_rieng",  "name":"Nhà Riêng Vườn",  "icon":"🏡","cost":5_000_000_000, "costYear":0,         "happy":35},
+    {"id":"biet_thu",   "name":"Biệt Thự",         "icon":"🏰","cost":15_000_000_000,"costYear":0,         "happy":50},
+]
+CARS = [
+    {"id":"xe_may", "name":"Xe Máy",   "icon":"🛵","cost":30_000_000},
+    {"id":"oto_cu", "name":"Ô Tô Cũ", "icon":"🚗","cost":250_000_000},
+    {"id":"oto_moi","name":"Ô Tô Mới","icon":"🚙","cost":700_000_000},
+    {"id":"vinfast","name":"VinFast",  "icon":"🚐","cost":900_000_000},
+    {"id":"lexus",  "name":"Lexus ES", "icon":"🚖","cost":2_500_000_000},
+    {"id":"ferrari","name":"Ferrari",  "icon":"🏎️","cost":12_000_000_000},
+]
+SHOP_ITEMS = [
+    {"id":"thuoc",    "name":"💊 Thuốc Bổ",    "cost":500_000,   "effect":{"hp":15}},
+    {"id":"vit_c",    "name":"🍊 Vitamin C",    "cost":200_000,   "effect":{"hp":8,"stress":-5}},
+    {"id":"gym",      "name":"🏋️ Gói Gym",     "cost":2_000_000, "effect":{"hp":20,"stress":-10}},
+    {"id":"spa",      "name":"🧖 Spa Thư Giãn", "cost":1_000_000, "effect":{"stress":-15,"happy":10}},
+    {"id":"du_lich",  "name":"✈️ Du Lịch",     "cost":10_000_000,"effect":{"happy":25,"stress":-20}},
+    {"id":"sach",     "name":"📚 Sách Nâng Cao","cost":300_000,   "effect":{"iq":5}},
+    {"id":"yoga",     "name":"🧘 Khóa Yoga",    "cost":1_500_000, "effect":{"stress":-20,"eq":5}},
+    {"id":"vaccine",  "name":"💉 Vaccine TY",    "cost":3_000_000, "effect":{"vaccine":True}},
+    {"id":"pesticide","name":"🧪 Thuốc Sâu",    "cost":1_000_000, "effect":{"pesticide":True}},
+]
+STOCKS = [
+    {"id":"FPT","name":"FPT Corporation","icon":"💻","basePrice":95000, "sector":"Công Nghệ"},
+    {"id":"VIC","name":"Vingroup",        "icon":"🏢","basePrice":45000, "sector":"Đa Ngành"},
+    {"id":"HPG","name":"Hòa Phát Group", "icon":"⚙️","basePrice":28000, "sector":"Thép"},
+    {"id":"VNM","name":"Vinamilk",        "icon":"🥛","basePrice":62000, "sector":"Tiêu Dùng"},
+    {"id":"MBB","name":"MB Bank",         "icon":"🏦","basePrice":22000, "sector":"Ngân Hàng"},
+    {"id":"TCB","name":"Techcombank",     "icon":"💳","basePrice":35000, "sector":"Ngân Hàng"},
+    {"id":"VHM","name":"Vinhomes",        "icon":"🏡","basePrice":52000, "sector":"Bất Động Sản"},
+    {"id":"VCB","name":"Vietcombank",     "icon":"🟢","basePrice":82000, "sector":"Ngân Hàng"},
+    {"id":"GAS","name":"PV Gas",          "icon":"⛽","basePrice":91000, "sector":"Dầu Khí"},
+    {"id":"SAB","name":"Sabeco",          "icon":"🍺","basePrice":58000, "sector":"Đồ Uống"},
+]
+LOTTERY_SYMS = ["🌟","💎","7️⃣","🍀","🎯","🔥","🎪","🌈","⭐","🏆"]
+LOTTERY_PRIZES = [
+    {"match":("🌟","🌟","🌟"),"prize":50_000_000,"msg":"🎉 JACKPOT! Ba Sao – 50 Triệu!"},
+    {"match":("💎","💎","💎"),"prize":20_000_000,"msg":"💎 Ba Kim Cương – 20 Triệu!"},
+    {"match":("7️⃣","7️⃣","7️⃣"),"prize":10_000_000,"msg":"7️⃣ Ba Số 7 – 10 Triệu!"},
+    {"match":("🍀","🍀","🍀"),"prize":5_000_000, "msg":"🍀 Ba Lá May – 5 Triệu!"},
+    {"match":("🎯","🎯","🎯"),"prize":2_000_000, "msg":"🎯 Ba Hồng – 2 Triệu!"},
+]
+SEASON_EVENTS = [
+    [{"text":"🌸 Mùa Xuân an lành! +10 HP","type":"good","hp":10},
+     {"text":"🎆 Tết Nguyên Đán! +15 Hạnh Phúc +2tr","type":"good","happy":15,"money":2_000_000},
+     {"text":"🌸 Mưa xuân, bị cảm lạnh -8 HP","type":"bad","hp":-8},
+     {"text":"🌿 Hít thở không khí xuân! +5 HP +5 HP","type":"good","hp":5,"happy":5}],
+    [{"text":"☀️ Nắng hè chói chang! -5 HP +stress","type":"bad","hp":-5,"stress":5},
+     {"text":"🏖️ Đi biển nghỉ hè! +20 Hạnh Phúc -3tr","type":"good","happy":20,"money":-3_000_000},
+     {"text":"⛈️ Bão hè ảnh hưởng -2tr VNĐ","type":"bad","money":-2_000_000},
+     {"text":"🎵 Lễ hội âm nhạc! +EQ +Happy","type":"good","eq":5,"happy":10}],
+    [{"text":"🍂 Mùa thu đẹp, cảm hứng! +8 IQ","type":"good","iq":8},
+     {"text":"📚 Khai giảng năm học! +IQ +EQ","type":"good","iq":5,"eq":3},
+     {"text":"🌧️ Mưa lũ -3 HP -stress","type":"bad","hp":-3,"stress":8},
+     {"text":"🍁 Thu hoạch bội thu! +5tr","type":"good","money":5_000_000}],
+    [{"text":"❄️ Giá rét ập đến! -8 HP","type":"bad","hp":-8},
+     {"text":"🎄 Giáng Sinh vui vẻ! +Happy","type":"good","happy":15},
+     {"text":"🤧 Cúm mùa đông -15 HP","type":"bad","hp":-15},
+     {"text":"🏠 Sưởi ấm tốn tiền -1tr","type":"bad","money":-1_000_000}],
+]
+EVENTS_ADULT = [
+    {"text":"💰 Nhận thưởng cuối năm!","type":"good","moneyMult":1.0},
+    {"text":"🤒 Ốm nặng phải nghỉ làm -15 HP -3tr","type":"bad","hp":-15,"money":-3_000_000},
+    {"text":"📱 Mất điện thoại -2tr","type":"bad","money":-2_000_000},
+    {"text":"🎁 Được tặng quà bất ngờ! +3tr","type":"good","money":3_000_000},
+    {"text":"🚗 Tai nạn giao thông -5tr -10 HP","type":"bad","money":-5_000_000,"hp":-10},
+    {"text":"💡 Ý tưởng kinh doanh! +IQ +5tr","type":"good","iq":8,"money":5_000_000},
+    {"text":"📈 Đầu tư may mắn! +10tr","type":"good","money":10_000_000},
+    {"text":"🎰 Thua cược bóng đá -3tr","type":"bad","money":-3_000_000},
+    {"text":"🏥 Khám sức khỏe định kỳ! +10 HP","type":"good","hp":10},
+    {"text":"😤 Cãi nhau với đồng nghiệp -EQ +stress","type":"bad","eq":-5,"stress":10},
+    {"text":"🏆 Khen thưởng công nhân giỏi! +8tr","type":"good","money":8_000_000,"happy":10},
+    {"text":"💸 Bị lừa đảo mất 5tr","type":"bad","money":-5_000_000},
+    {"text":"🌺 Gặp may mắn đầu ngày! +HP +Happy","type":"good","hp":5,"happy":10},
+    {"text":"🎉 Sinh nhật vui vẻ! +Happy -1tr","type":"good","happy":15,"money":-1_000_000},
+]
+THIEF_EVENTS = [
+    {"text":"🥷 Móc túi thành công! +2tr",        "money":2_000_000,  "hp":0,  "stress":5, "caught":False},
+    {"text":"🚔 Bị cảnh sát bắt! Phạt -10tr -20HP","money":-10_000_000,"hp":-20,"stress":30,"caught":True},
+    {"text":"🐕 Bị chó đuổi -8 HP",              "money":0,          "hp":-8, "stress":15,"caught":False},
+    {"text":"👊 Bị dân đánh -HP -2tr",             "money":-2_000_000, "hp":-25,"stress":20,"caught":True},
+]
+MALE_NAMES   = ['Hùng','Đức','Nam','Tuấn','Minh','Khoa','Phúc','Hải','Long','Dũng','Bảo','Thành','Quân','Hiếu','Việt','Tùng','Khánh','Nhật','Cường','Sơn']
+FEMALE_NAMES = ['Lan','Hoa','Mai','Ngọc','Thu','Hương','Linh','Thảo','Vân','Trang','Hà','Yến','Nhung','Phương','Như','Vy','Nhi','Quỳnh','Ánh','Diễm']
+
+# ╔══════════════════════════════════════════════════════╗
+# ║                    GAME LOGIC                        ║
+# ╚══════════════════════════════════════════════════════╝
+def clamp(v,lo,hi): return max(lo,min(hi,v))
+def rand(a,b): return random.randint(a,b)
+
+def fmt(n):
+    n = int(n)
+    if abs(n)>=1_000_000_000: return f"{n/1_000_000_000:.1f} tỷ"
+    if abs(n)>=1_000_000:     return f"{n/1_000_000:.1f}tr"
+    if abs(n)>=1_000:         return f"{n/1_000:.0f}k"
+    return str(n)
+
+def iq_max(G): return {"genius":1000,"smart":500,"dumb":200}.get(G.get("talent",{}).get("id","normal"),400)
+def eq_max(G): return round(iq_max(G)*0.9)
+
+def add_log(G,age,text,typ="neutral"):
+    G["log"].insert(0,{"age":age,"text":text,"type":typ})
+    if len(G["log"])>100: G["log"].pop()
+
+def cur_season(G): return SEASONS[G["seasonInYear"]]
+
+def get_edu_level(G):
+    for lvl_id in ["thac_si","dai_hoc","cao_dang","trung_cap","thpt","thcs","tieu_hoc","mammon"]:
+        if lvl_id in G["edu"]["completed"]: return lvl_id
+    return None
+
+def get_edu_display(G):
+    lid = G["edu"]["currentLevelId"]
+    if lid:
+        lvl = next((e for e in EDU_LEVELS if e["id"]==lid),None)
+        if lvl: return f"📖 {lvl['name']} (năm {G['edu']['yearInSchool']}/{lvl['duration']})"
+    lid = get_edu_level(G)
+    if lid:
+        lvl = next((e for e in EDU_LEVELS if e["id"]==lid),None)
+        return f"🎓 {lvl['name']}" if lvl else "Chưa học"
+    return "Chưa học"
+
+def get_edu_name(G):
+    lid = get_edu_level(G)
+    if lid:
+        lvl = next((e for e in EDU_LEVELS if e["id"]==lid),None)
+        return lvl["name"] if lvl else "Không"
+    return "Chưa học"
+
+def job_locked(G,job):
+    if G["age"]<job["minAge"]: return True
+    for k,v in job.get("req",{}).items():
+        if G.get(k,0)<v: return True
+    edu = job.get("eduReq")
+    if edu:
+        done = G["edu"]["completed"]
+        if edu=="thpt": return not any(d in done for d in ["thpt","cao_dang","dai_hoc","thac_si"])
+        return edu not in done
+    return False
+
+def new_game(name,gender):
+    r,cum,family = random.random(),0,FAMILIES[2]
+    for f in FAMILIES:
+        cum+=f["chance"]
+        if r<=cum: family=f; break
+    r,cum,talent = random.random(),0,TALENTS[2]
+    for t in TALENTS:
+        cum+=t["chance"]
+        if r<=cum: talent=t; break
+    yb = 2000+rand(-5,5)
+    ht = random.choice(HOMETOWNS)
+    iq = clamp(rand(50,120)+round(family["bonus"]/3)+talent["iqBonus"]+rand(-10,10),10,talent["iqMax"])
+    eq = clamp(rand(45,110)+round(family["bonus"]/6)+talent["eqBonus"]+rand(-10,10),10,round(talent["iqMax"]*0.9))
+    hp = clamp(rand(60,100)+round(family["bonus"]/10),30,100)
+    cccd = "".join(str(rand(0,9)) for _ in range(12))
+    G = {
+        "name":name,"gender":gender,"age":0,"seasonInYear":0,"totalSeasons":0,
+        "iq":iq,"eq":eq,"hp":hp,"happy":70,"stress":10,
+        "money":family["money"],"totalMoney":family["money"],
+        "job":None,"alive":True,"family":family,"talent":talent,
+        "hometown":ht,"yearBorn":yb,"cccdId":cccd,
+        "married":False,"spouse":None,"children":0,
+        "house":None,"car":None,"debt":0,"usedSpouseNames":[],
+        "farm":{fi["id"]:0 for fi in FARM_ITEMS},
+        "farmSick":{fi["id"]:False for fi in FARM_ITEMS},
+        "hasVaccine":False,"hasPesticide":False,
+        "edu":{"school":None,"yearInSchool":0,"completed":[],"grades":[],"currentLevelId":None},
+        "stockPrices":{s["id"]:s["basePrice"] for s in STOCKS},
+        "stockHoldings":{s["id"]:0 for s in STOCKS},
+        "stockHistory":[],"log":[],
+        "lotteryStats":{"bought":0,"won":0,"totalWon":0},
+    }
+    add_log(G,0,f"{'👦' if gender=='Nam' else '👧'} {name} chào đời tại {ht}. GĐ: {family['name']} | Tài năng: {talent['name']}","neutral")
+    return G
+
+def _process_education(G,events):
+    lid = G["edu"]["currentLevelId"]
+    if not lid: return
+    lvl = next((e for e in EDU_LEVELS if e["id"]==lid),None)
+    sch = next((s for s in (lvl["schools"] if lvl else []) if s["id"]==G["edu"]["school"]),None)
+    if not lvl or not sch: return
+    if sch["costYear"]>0:
+        if G["money"]<sch["costYear"]:
+            G["edu"]["grades"].append({"school":lvl["name"],"result":"Không đủ học phí – bỏ học","grade":"💸"})
+            add_log(G,G["age"],f"💸 Không đủ học phí {lvl['name']}!","bad")
+            G["edu"].update({"currentLevelId":None,"school":None,"yearInSchool":0})
+            G["happy"]=clamp(G["happy"]-10,0,100); G["stress"]=clamp(G["stress"]+15,0,100)
+            return
+        G["money"]-=sch["costYear"]
+        add_log(G,G["age"],f"🎓 Học phí {lvl['name']}: -{fmt(sch['costYear'])} VNĐ","edu")
+    mult = G["talent"]["iqGainMult"] if G.get("talent") else 1.0
+    G["iq"]=clamp(G["iq"]+round(sch.get("iq_gain",0)*mult),0,iq_max(G))
+    G["eq"]=clamp(G["eq"]+sch.get("eq_gain",0),0,eq_max(G))
+    G["stress"]=clamp(G["stress"]+5,0,100)
+    G["edu"]["yearInSchool"]+=1
+    events.append({"text":f"🎓 Năm {G['edu']['yearInSchool']}/{lvl['duration']} tại {sch['name']}","type":"neutral"})
+    if G["edu"]["yearInSchool"]>=lvl["duration"]:
+        grade = "Xuất Sắc" if G["iq"]>350 else "Giỏi" if G["iq"]>250 else "Khá" if G["iq"]>160 else "Trung Bình"
+        icon  = "⭐" if G["iq"]>350 else "🥇" if G["iq"]>250 else "🥈" if G["iq"]>160 else "🥉"
+        G["edu"]["completed"].append(lid)
+        G["edu"]["grades"].append({"school":f"{lvl['icon']} {lvl['name']} – {sch['name']}","result":f"TN loại {grade}","grade":icon})
+        for k,v in lvl.get("gradBonus",{}).items():
+            if k=="iq":    G["iq"]   =clamp(G["iq"]   +v,0,iq_max(G))
+            elif k=="eq":  G["eq"]   =clamp(G["eq"]   +v,0,eq_max(G))
+            elif k=="happy":G["happy"]=clamp(G["happy"]+v,0,100)
+        G["edu"].update({"currentLevelId":None,"school":None,"yearInSchool":0})
+        G["happy"]=clamp(G["happy"]+12,0,100); G["stress"]=clamp(G["stress"]-12,0,100)
+        add_log(G,G["age"],f"🎉 Tốt nghiệp {lvl['name']} loại {grade}!","edu")
+        events.append({"text":f"🎉 TỐT NGHIỆP {lvl['name'].upper()} – {grade}! {icon}","type":"good"})
+
+def check_auto_enroll(G):
+    am = {3:"mammon",6:"tieu_hoc",11:"thcs",15:"thpt"}
+    lid = am.get(G["age"])
+    if not lid: return None
+    lvl = next((e for e in EDU_LEVELS if e["id"]==lid),None)
+    if not lvl or lid in G["edu"]["completed"] or G["edu"]["currentLevelId"]: return None
+    if lvl.get("reqPrev") and lvl["reqPrev"] not in G["edu"]["completed"]: return None
+    return lvl
+
+def _apply_event(G,ev,events):
+    for k in ["hp","iq","eq","happy","stress","money"]:
+        if ev.get(k): G[k]=clamp(G[k]+ev[k],0,100) if k!="money" else max(0,G[k]+ev[k])
+    if ev.get("moneyMult"):
+        job = next((j for j in JOBS if j["id"]==G.get("job")),None)
+        base = (job["income"]/4) if job and job.get("income",0)>0 else 2_000_000
+        chg  = round(base*abs(ev["moneyMult"]))
+        G["money"] = G["money"]+chg if ev["moneyMult"]>0 else max(0,G["money"]-chg)
+    add_log(G,G["age"],ev["text"],ev.get("type","neutral"))
+    events.append({"text":ev["text"],"type":ev.get("type","neutral")})
+
+def _update_stocks(G):
+    for s in STOCKS:
+        vol = 0.15 if random.random()<0.05 else 0.06
+        ch  = (random.random()-0.47)*vol
+        G["stockPrices"][s["id"]] = max(500,round(G["stockPrices"][s["id"]]*(1+ch)))
+
+def next_season(G):
+    events=[]; death_cause=None; auto_enroll=None
+    if not G["alive"]: return events,death_cause,auto_enroll
+    if G["age"]<18 and not G.get("job"): G["job"]="study_child"
+    if G["age"]>=18 and (not G.get("job") or G["job"]=="study_child"): G["job"]="worker"
+
+    # Job income
+    job = next((j for j in JOBS if j["id"]==G.get("job")),None)
+    if job:
+        if G["job"]=="thief":
+            ev = random.choice(THIEF_EVENTS)
+            G["money"]=max(0,G["money"]+ev["money"])
+            G["hp"]=clamp(G["hp"]+ev.get("hp",0),0,100)
+            G["stress"]=clamp(G["stress"]+ev.get("stress",0),0,100)
+            add_log(G,G["age"],ev["text"],"bad" if ev.get("caught") else ("good" if ev["money"]>0 else "bad"))
+            events.append({"text":ev["text"],"type":"bad" if ev.get("caught") else "good"})
+        elif G["job"]=="study_child":
+            G["iq"]=clamp(G["iq"]+4,0,iq_max(G)); G["eq"]=clamp(G["eq"]+4,0,eq_max(G))
+            events.append({"text":"📚 Học chăm chỉ +4 IQ +4 EQ","type":"good"})
+        elif job.get("income",0)>0:
+            edu_mult={"thac_si":1.6,"dai_hoc":1.35,"cao_dang":1.18,"trung_cap":1.1,"thpt":1.06}.get(get_edu_level(G),1.0)
+            inc=round(job["income"]/4*(0.85+random.uniform(0,0.3))*(1+G["iq"]/8000)*edu_mult)
+            G["money"]+=inc
+            add_log(G,G["age"],f"💰 {job['name']}: +{fmt(inc)} VNĐ ({cur_season(G)['name']})","good")
+            events.append({"text":f"💰 {job['name']}: +{fmt(inc)} VNĐ","type":"good"})
+            if G["job"] in ["doctor","nurse"]: G["hp"]=clamp(G["hp"]+1,0,100)
+            if G["job"] in ["doctor","lawyer","businessman"]: G["stress"]=clamp(G["stress"]+3,0,100)
+
+    # Farm
+    s=cur_season(G)
+    for fi in FARM_ITEMS:
+        cnt=G["farm"].get(fi["id"],0)
+        if cnt<=0 or G["farmSick"].get(fi["id"]): continue
+        dc=0.08 if s["id"] in fi["diseaseSeason"] else 0.02
+        if random.random()<dc and not G["hasVaccine"]:
+            G["farmSick"][fi["id"]]=True
+            add_log(G,G["age"],f"🦠 {fi['name']} bị {fi['disease']}!","bad")
+            events.append({"text":f"🦠 DỊCH: {fi['name']} – {fi['disease']}!","type":"bad"})
+    fi_inc=0
+    for fi in FARM_ITEMS:
+        cnt=G["farm"].get(fi["id"],0)
+        if cnt<=0: continue
+        mult=0.15 if G["farmSick"].get(fi["id"]) else 1
+        fi_inc+=round(fi["income"]*cnt*(0.8+random.random()*0.4)*s["farmMult"]*mult)
+    if fi_inc>0:
+        G["money"]+=fi_inc
+        add_log(G,G["age"],f"🌾 Nông trại {s['name']}: +{fmt(fi_inc)} VNĐ","good")
+        events.append({"text":f"🌾 Nông trại: +{fmt(fi_inc)} VNĐ","type":"good"})
+    G["hasVaccine"]=False; G["hasPesticide"]=False
+
+    # Season event (50%)
+    if random.random()<0.5:
+        _apply_event(G,random.choice(SEASON_EVENTS[G["seasonInYear"]]),events)
+    # Adult random event (30%)
+    if G["age"]>=18 and random.random()<0.3:
+        _apply_event(G,random.choice(EVENTS_ADULT),events)
+
+    # Advance season
+    G["seasonInYear"]=(G["seasonInYear"]+1)%4
+    G["totalSeasons"]+=1
+
+    # Year end
+    if G["seasonInYear"]==0:
+        G["age"]+=1
+        _process_education(G,events)
+        auto_enroll=check_auto_enroll(G)
+        if G["age"]>45: G["hp"]-=rand(0,2)
+        if G["age"]>60: G["hp"]-=rand(1,3)
+        if G["age"]>75: G["hp"]-=rand(2,5)
+        if G["age"]>85: G["hp"]-=rand(3,7)
+        # Life events
+        if not G["married"] and 22<=G["age"]<=42 and G["eq"]>150 and random.random()<0.1:
+            pool=FEMALE_NAMES if G["gender"]=="Nam" else MALE_NAMES
+            avail=[n for n in pool if n not in G["usedSpouseNames"]]
+            nm=random.choice(avail if avail else pool)
+            G["usedSpouseNames"].append(nm); G["married"]=True; G["spouse"]=nm
+            G["happy"]=clamp(G["happy"]+15,0,100); G["eq"]=clamp(G["eq"]+6,0,eq_max(G))
+            add_log(G,G["age"],f"💑 Kết hôn với {nm}!","good")
+            events.append({"text":f"💑 KẾT HÔN với {nm}! 🎊","type":"good"})
+        if G["married"] and G["children"]<3 and 23<=G["age"]<=42 and random.random()<0.15:
+            G["children"]+=1
+            G["happy"]=clamp(G["happy"]+10,0,100); G["stress"]=clamp(G["stress"]+12,0,100)
+            add_log(G,G["age"],f"👶 Con thứ {G['children']} chào đời!","good")
+            events.append({"text":f"👶 Con thứ {G['children']} chào đời!","type":"good"})
+        if G["debt"]>0:
+            pay=min(G["debt"],round(G["debt"]*0.1))
+            G["money"]=max(0,G["money"]-pay); G["debt"]-=pay
+            events.append({"text":f"💳 Trả nợ: -{fmt(pay)} VNĐ","type":"bad"})
+        if G.get("house") and G["house"].get("costYear",0)>0:
+            G["money"]=max(0,G["money"]-G["house"]["costYear"])
+        if G["children"]>0:
+            G["money"]=max(0,G["money"]-G["children"]*3_000_000)
+
+    # Natural changes
+    G["stress"]=clamp(G["stress"]-2,0,100); G["happy"]=clamp(G["happy"]-1,0,100)
+    if G["stress"]>60: G["hp"]=clamp(G["hp"]-1,0,100)
+    if G["happy"]<20:  G["hp"]=clamp(G["hp"]-1,0,100)
+    if G.get("married"): G["happy"]=clamp(G["happy"]+1,0,100)
+    if G.get("house"):   G["happy"]=clamp(G["happy"]+1,0,100)
+    G["hp"]=clamp(G["hp"],0,100); G["iq"]=clamp(G["iq"],0,iq_max(G))
+    G["eq"]=clamp(G["eq"],0,eq_max(G))
+    if G["money"]>G.get("totalMoney",0): G["totalMoney"]=G["money"]
+    _update_stocks(G)
+
+    # Death check
+    if G["hp"]<=0: death_cause="Kiệt sức và bệnh tật 💀"
+    elif G["age"]>=105: death_cause="Trường thọ đến mức tối đa 🌅"
+    elif G["age"]>=95 and random.random()<0.25*(G["age"]-94): death_cause="Tuổi cao không qua khỏi 🌿"
+    elif G["age"]>75 and G["hp"]<12 and random.random()<0.35: death_cause="Sức khỏe suy kiệt tuổi già 🏥"
+    if death_cause: G["alive"]=False
+    return events,death_cause,auto_enroll
+
+def buy_lottery(G):
+    if G["money"]<100_000: return None,"💸 Cần ít nhất 100.000 VNĐ!"
+    G["money"]-=100_000; G["lotteryStats"]["bought"]+=1
+    roll=random.random(); syms=LOTTERY_SYMS
+    if   roll<0.001: t=["🌟","🌟","🌟"]
+    elif roll<0.003: t=["💎","💎","💎"]
+    elif roll<0.006: t=["7️⃣","7️⃣","7️⃣"]
+    elif roll<0.012: t=["🍀","🍀","🍀"]
+    elif roll<0.025: t=["🎯","🎯","🎯"]
+    elif roll<0.15:
+        sym=random.choice(syms[:5]); t=[sym,sym,sym]; t[rand(0,2)]=random.choice(syms[5:])
+    else:
+        t=[random.choice(syms) for _ in range(3)]
+        if t[0]==t[1]==t[2]: t[2]=syms[(syms.index(t[2])+1)%len(syms)]
+    return t,"🎫 Mua vé thành công! Nhấn từng ô để lật."
+
+def check_lottery(G,ticket):
+    t=tuple(ticket)
+    for p in LOTTERY_PRIZES:
+        if t==p["match"]:
+            G["money"]+=p["prize"]; G["lotteryStats"]["won"]+=1; G["lotteryStats"]["totalWon"]+=p["prize"]
+            add_log(G,G["age"],f"🎫 Trúng xổ số! +{fmt(p['prize'])} VNĐ","good")
+            return p["prize"],p["msg"]
+    if ticket[0]==ticket[1] or ticket[1]==ticket[2] or ticket[0]==ticket[2]:
+        G["money"]+=300_000; G["lotteryStats"]["won"]+=1; G["lotteryStats"]["totalWon"]+=300_000
+        return 300_000,"🎊 2 Giống Nhau – 300.000 VNĐ!"
+    return 0,"😔 Không trúng lần này. Chúc bạn may mắn!"
+
+LB_FILE="leaderboard.json"
+def load_lb():
+    if os.path.exists(LB_FILE):
+        try:
+            with open(LB_FILE) as f: return json.load(f)
+        except: pass
+    return {"age":[],"money":[]}
+
+def save_lb(G,pname):
+    lb=load_lb()
+    e={"player":pname,"charName":G["name"],"gender":G["gender"],"age":G["age"],
+       "money":G.get("totalMoney",G["money"]),"family":G["family"]["name"],
+       "talent":G["talent"]["name"],"edu":get_edu_name(G),"hometown":G["hometown"]}
+    for tab,key in [("age","age"),("money","money")]:
+        idx=next((i for i,x in enumerate(lb[tab]) if x["player"]==pname),None)
+        if idx is None or e[key]>lb[tab][idx][key]:
+            if idx is not None: lb[tab].pop(idx)
+            lb[tab].append(e); lb[tab].sort(key=lambda x:x[key],reverse=True); lb[tab]=lb[tab][:50]
+    try:
+        with open(LB_FILE,"w") as f: json.dump(lb,f,ensure_ascii=False,indent=2)
+    except: pass
+
+# ╔══════════════════════════════════════════════════════╗
+# ║                    STREAMLIT UI                      ║
+# ╚══════════════════════════════════════════════════════╝
+st.set_page_config(page_title="🇻🇳 Vietnam Life",page_icon="🇻🇳",layout="centered")
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;800&display=swap');
+html,body,[class*="css"]{font-family:'Baloo 2',cursive!important;}
+.stApp{background:#0d0600;color:#fdf3e3;}
+.main-title{text-align:center;font-size:2.2rem;font-weight:800;color:#f0a500;text-shadow:2px 2px 0 #c0392b;margin-bottom:4px;}
+.money-box{background:rgba(0,0,0,0.4);border:1px solid #f0a500;border-radius:8px;padding:8px 14px;text-align:center;font-size:1.1rem;font-weight:800;color:#ffd700;}
+.ev-good{background:rgba(46,204,113,.15);border-left:3px solid #2ecc71;padding:6px 10px;border-radius:0 8px 8px 0;margin:3px 0;font-size:.85rem;color:#2ecc71;}
+.ev-bad{background:rgba(192,57,43,.15);border-left:3px solid #e74c3c;padding:6px 10px;border-radius:0 8px 8px 0;margin:3px 0;font-size:.85rem;color:#e74c3c;}
+.ev-edu{background:rgba(155,89,182,.15);border-left:3px solid #9b59b6;padding:6px 10px;border-radius:0 8px 8px 0;margin:3px 0;font-size:.85rem;color:#c39bd3;}
+.ev-neutral{background:rgba(255,255,255,.04);border-left:3px solid #888;padding:6px 10px;border-radius:0 8px 8px 0;margin:3px 0;font-size:.85rem;color:#ccc;}
+.cccd{background:linear-gradient(135deg,#1a3a6e,#0d2045);border:2px solid #c8a415;border-radius:12px;padding:16px;margin:8px 0;}
+</style>""",unsafe_allow_html=True)
+
+# Session init
+for k,v in {"screen":"login","G":None,"player_name":"","season_events":[],
+             "last_death":"","pending_school":None,"lotto_ticket":None,
+             "lotto_rev":[False,False,False],"lotto_used":False,"notif":""}.items():
+    if k not in st.session_state: st.session_state[k]=v
+
+def show_notif(msg): st.session_state.notif=msg
+
+def render_log(G,n=15):
+    clrs={"good":"#2ecc71","bad":"#e74c3c","edu":"#c39bd3","neutral":"#ccc"}
+    html="".join(f'<div style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.8rem;"><span style="color:#ffd700;font-weight:700;">[{e["age"]}t]</span> <span style="color:{clrs.get(e["type"],"#ccc")};">{e["text"]}</span></div>'
+                 for e in G["log"][:n])
+    st.markdown(html,unsafe_allow_html=True)
+
+def stat_bar(label,val,max_val):
+    pct=clamp(round(val/max_val*100),0,100)
+    st.markdown(f'<div style="color:#ccc;font-size:.8rem;">{label} <b style="color:#ffd700;">{val}</b>/{max_val}</div>',unsafe_allow_html=True)
+    st.progress(pct/100)
+
+# ── LOGIN ─────────────────────────────────
+def screen_login():
+    st.markdown('<div class="main-title">🇻🇳 VIETNAM LIFE</div>',unsafe_allow_html=True)
+    st.markdown('<div style="text-align:center;color:#888;font-size:.8rem;">Mô phỏng cuộc đời người Việt • by PHUCRAM</div>',unsafe_allow_html=True)
+    st.markdown("---")
+    _,col,_ = st.columns([1,2,1])
+    with col:
+        st.markdown("### 👤 Nhập Tên Người Chơi")
+        pname=st.text_input("Tên của bạn",value=st.session_state.player_name,placeholder="VD: Nguyễn Văn A")
+        if st.button("🎮 Bắt Đầu Chơi",use_container_width=True,type="primary"):
+            if pname.strip(): st.session_state.player_name=pname.strip(); st.session_state.screen="intro"; st.rerun()
+            else: st.error("⚠️ Nhập tên trước đi!")
+        st.markdown("---")
+        st.markdown("#### 🏆 Bảng Xếp Hạng")
+        lb=load_lb()
+        if lb["age"]:
+            t1,t2=st.tabs(["🎂 Tuổi Thọ","💰 Tài Sản"])
+            with t1:
+                for i,e in enumerate(lb["age"][:10]):
+                    m=["🥇","🥈","🥉"][i] if i<3 else f"{i+1}."
+                    st.markdown(f"**{m} {e['player']}** – {e['charName']} | {e['age']} tuổi | {e['family']}")
+            with t2:
+                for i,e in enumerate(lb["money"][:10]):
+                    m=["🥇","🥈","🥉"][i] if i<3 else f"{i+1}."
+                    st.markdown(f"**{m} {e['player']}** – {e['charName']} | {fmt(e['money'])} VNĐ")
+        else:
+            st.info("Chưa có ai. Hãy là người đầu tiên lên BXH!")
+
+# ── INTRO ─────────────────────────────────
+def screen_intro():
+    st.markdown('<div class="main-title">🇻🇳 VIETNAM LIFE</div>',unsafe_allow_html=True)
+    st.markdown(f'<div style="text-align:center;color:#888;">Xin chào, <b style="color:#ffd700;">{st.session_state.player_name}</b>! 👋</div>',unsafe_allow_html=True)
+    _,col,_=st.columns([1,2,1])
+    with col:
+        st.markdown("### 🧑 Tạo Nhân Vật")
+        cname=st.text_input("Tên nhân vật",placeholder="VD: Nguyễn Minh Tuấn")
+        gender=st.radio("Giới tính",["Nam 👦","Nữ 👧"],horizontal=True)
+        if st.button("🎲 Bắt Đầu Cuộc Đời Mới!",use_container_width=True,type="primary"):
+            if not cname.strip(): st.error("⚠️ Nhập tên nhân vật!"); return
+            g="Nam" if gender.startswith("Nam") else "Nữ"
+            st.session_state.G=new_game(cname.strip(),g)
+            st.session_state.screen="birth"; st.session_state.season_events=[]; st.rerun()
+        with st.expander("📖 Hướng Dẫn"):
+            st.markdown("""
+**Mục tiêu:** Sống càng lâu, càng giàu càng tốt!
+- **⏭️ Sang Mùa** → 4 mùa = 1 năm, kiếm tiền mỗi mùa
+- **🎓 Học vấn** → Mở nghề lương cao hơn
+- **🌾 Nông trại** → Thu nhập thụ động
+- **🏠 Mua nhà** → +HP tự động mỗi mùa  
+- **💑 Kết hôn** → +Hạnh phúc & con cái
+- **📈 Chứng khoán** → Đầu tư từ 18 tuổi
+- **💊 Giữ HP > 50** → Không chết đột ngột!
+""")
+
+# ── BIRTH ─────────────────────────────────
+def screen_birth():
+    G=st.session_state.G
+    st.markdown('<div class="main-title">👶 Bạn Vừa Chào Đời!</div>',unsafe_allow_html=True)
+    st.markdown("---")
+    em="👦" if G["gender"]=="Nam" else "👧"
+    st.markdown(f"### {em} {G['name']}")
+    fam=G["family"]
+    fc={"poor2":"#5d4037","poor":"#5d4037","normal":"#37474f","okay":"#1a6b2e","rich":"#1a4a8a","vrich":"#6a1b9a","elite":"#b71c1c"}.get(fam["id"],"#444")
+    st.markdown(f'<span style="background:{fc};color:#fff;padding:4px 14px;border-radius:20px;font-weight:700;">🏠 {fam["name"]}</span> – {fam["desc"]}',unsafe_allow_html=True)
+    st.markdown(f"💰 Tài sản gia đình: **{fmt(fam['money'])} VNĐ**")
+    t=G["talent"]
+    tc={"genius":"linear-gradient(135deg,#6a1b9a,#ab47bc)","smart":"linear-gradient(135deg,#1565c0,#42a5f5)","dumb":"linear-gradient(135deg,#5d4037,#a1887f)"}.get(t["id"],"linear-gradient(135deg,#2e7d32,#66bb6a)")
+    st.markdown(f'<br><span style="background:{tc};color:#fff;padding:4px 14px;border-radius:20px;font-weight:800;">{t["name"]}</span> – {t["desc"]}',unsafe_allow_html=True)
+    c1,c2,c3=st.columns(3)
+    c1.metric("🧠 IQ",G["iq"]); c2.metric("❤️ EQ",G["eq"]); c3.metric("💪 Sức Khỏe",G["hp"])
+    st.markdown(f"🏠 **{G['hometown']}** | Năm sinh: **{G['yearBorn']}**")
+    if st.button("🚀 Bắt Đầu Cuộc Đời!",use_container_width=True,type="primary"):
+        st.session_state.screen="game"; st.rerun()
+
+# ── GAME ──────────────────────────────────
+def screen_game():
+    G=st.session_state.G
+    if not G or not G.get("alive",True):
+        st.session_state.screen="death"; st.rerun(); return
+
+    # Header
+    em="👦" if G["gender"]=="Nam" else "👧"
+    s=cur_season(G)
+    dots="".join(f'<span style="display:inline-block;width:14px;height:6px;border-radius:3px;background:{c if i<G["seasonInYear"] else "rgba(255,255,255,.15)"};margin:0 1px;"></span>'
+                 for i,c in enumerate(["#2ecc71","#e67e22","#f39c12","#3498db"]))
+    st.markdown(f"""<div style="background:rgba(0,0,0,.4);border:1px solid #f0a500;border-radius:10px;padding:10px 14px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div><span style="font-size:1.1rem;font-weight:800;color:#fdf3e3;">{em} {G['name']}</span>
+          <span style="color:#f0a500;font-size:1.5rem;font-weight:800;margin:0 12px;">{G['age']} tuổi</span>
+          <span style="font-size:.8rem;color:#aaa;">{s['name']}</span>
+          <div style="margin-top:3px;">{dots}</div></div>
+        <div class="money-box">💰 {fmt(G['money'])} VNĐ</div>
+      </div></div>""",unsafe_allow_html=True)
+
+    if st.session_state.notif:
+        st.info(st.session_state.notif); st.session_state.notif=""
+
+    if st.session_state.season_events:
+        for ev in st.session_state.season_events[-5:]:
+            t=ev.get("type","neutral")
+            cls={"good":"ev-good","bad":"ev-bad","edu":"ev-edu"}.get(t,"ev-neutral")
+            st.markdown(f'<div class="{cls}">{ev["text"]}</div>',unsafe_allow_html=True)
+
+    if st.session_state.pending_school:
+        _render_school_choice(G); return
+
+    tabs=st.tabs(["🏠 Chính","💼 Nghề","🎓 Học","🌾 Nông Trại","🛒 Cửa Hàng","🏡 Cuộc Sống","💑 Hôn Nhân","📈 Cổ Phiếu","🎫 Xổ Số","🪪 Hồ Sơ","🏆 BXH"])
+    with tabs[0]:  _tab_main(G)
+    with tabs[1]:  _tab_jobs(G)
+    with tabs[2]:  _tab_edu(G)
+    with tabs[3]:  _tab_farm(G)
+    with tabs[4]:  _tab_shop(G)
+    with tabs[5]:  _tab_life(G)
+    with tabs[6]:  _tab_marriage(G)
+    with tabs[7]:  _tab_stock(G)
+    with tabs[8]:  _tab_lottery(G)
+    with tabs[9]:  _tab_profile(G)
+    with tabs[10]: _tab_lb()
+
+def _tab_main(G):
+    c1,c2=st.columns(2)
+    with c1:
+        stat_bar("💪 Sức Khỏe",G["hp"],100)
+        stat_bar("🧠 IQ",G["iq"],iq_max(G))
+        stat_bar("❤️ EQ",G["eq"],eq_max(G))
+    with c2:
+        stat_bar("😊 Hạnh Phúc",G["happy"],100)
+        stat_bar("😰 Stress",G["stress"],100)
+        st.caption(f"Đã sống: {G['totalSeasons']} mùa")
+    job=next((j for j in JOBS if j["id"]==G.get("job")),None)
+    st.markdown(f"**💼** {job['name'] if job else '😴 Chưa có'} &nbsp; **🎓** {get_edu_display(G)}")
+    if G.get("married"): st.markdown(f"**💑** {G['spouse']} | **👶** {G['children']} con")
+    if G.get("house"):   st.markdown(f"**{G['house']['icon']} {G['house']['name']}**")
+    if G.get("car"):     st.markdown(f"**{G['car']['icon']} {G['car']['name']}**")
+    st.markdown("---")
+    if st.button("⏭️ SANG MÙA TIẾP THEO",use_container_width=True,type="primary"):
+        events,death,auto=next_season(G)
+        st.session_state.season_events=events
+        if death:
+            st.session_state.last_death=death; save_lb(G,st.session_state.player_name)
+            st.session_state.screen="death"
+        elif auto:
+            st.session_state.pending_school=auto["id"]
+        st.rerun()
+    st.markdown("#### 📋 Nhật Ký")
+    render_log(G)
+
+def _tab_jobs(G):
+    st.markdown("#### 💼 Chọn Nghề Nghiệp")
+    if G["age"]<16: st.info("⚠️ Phải từ 16 tuổi trở lên."); return
+    cats=["Tất Cả"]+list(dict.fromkeys(j["cat"] for j in JOBS))
+    cf=st.selectbox("Lọc ngành",cats,key="jcat")
+    for job in JOBS:
+        if job.get("childOnly"): continue
+        if cf!="Tất Cả" and job["cat"]!=cf: continue
+        locked=job_locked(G,job); sel=G.get("job")==job["id"]
+        inc=f"+{fmt(job['income']/4)}/mùa" if job.get("income",0)>0 else "🎲"
+        label=f"{'✅ ' if sel else ('🔒 ' if locked else '')}{job['name']} – {inc}"
+        with st.expander(label):
+            reqs=[]; r=job.get("req",{})
+            if job.get("eduReq"): reqs.append(f"Bằng:{job['eduReq']}")
+            if r.get("iq"): reqs.append(f"IQ≥{r['iq']}")
+            if r.get("eq"): reqs.append(f"EQ≥{r['eq']}")
+            if r.get("hp"): reqs.append(f"SK≥{r['hp']}")
+            if reqs: st.caption(" | ".join(reqs))
+            if not locked and not sel:
+                if st.button(f"✅ Chọn nghề này",key=f"j_{job['id']}"):
+                    G["job"]=job["id"]; show_notif(f"✅ {job['name']}"); st.rerun()
+
+def _tab_edu(G):
+    st.markdown("#### 🎓 Hệ Thống Học Vấn")
+    for lvl in EDU_LEVELS:
+        done=lvl["id"] in G["edu"]["completed"]; cur=G["edu"]["currentLevelId"]==lvl["id"]
+        clr="#2ecc71" if done else ("#ffd700" if cur else "#555")
+        lbl="✓" if done else (f"{G['edu']['yearInSchool']}/{lvl['duration']}yr" if cur else "?")
+        st.markdown(f'<span style="background:rgba(0,0,0,.4);border:1px solid {clr};color:{clr};padding:3px 10px;border-radius:12px;font-size:.75rem;margin:2px;display:inline-block;">{lvl["icon"]} {lvl["name"]}: {lbl}</span>',unsafe_allow_html=True)
+    st.markdown(f"**{get_edu_display(G)}**")
+    if G["edu"]["currentLevelId"]:
+        lvl=next((e for e in EDU_LEVELS if e["id"]==G["edu"]["currentLevelId"]),None)
+        sch=next((s for s in lvl["schools"] if s["id"]==G["edu"]["school"]),None) if lvl else None
+        if sch:
+            st.info(f"📖 {sch['name']} – Còn {lvl['duration']-G['edu']['yearInSchool']} năm | Học phí: {fmt(sch['costYear'])}/năm")
+            if st.button("🚪 Bỏ Học"):
+                G["edu"]["grades"].append({"school":lvl["name"],"result":"Bỏ học","grade":"❌"})
+                G["edu"].update({"currentLevelId":None,"school":None,"yearInSchool":0})
+                G["happy"]=clamp(G["happy"]-8,0,100); G["stress"]=clamp(G["stress"]+12,0,100); st.rerun()
+    else:
+        avail=[lvl for lvl in EDU_LEVELS if lvl["id"] not in G["edu"]["completed"]
+               and not G["edu"]["currentLevelId"]
+               and G["age"]>=lvl["ageStart"] and G["age"]<=lvl["ageStart"]+5
+               and (not lvl.get("reqPrev") or lvl["reqPrev"] in G["edu"]["completed"])
+               and (not lvl.get("reqIQ") or G["iq"]>=lvl["reqIQ"])]
+        for lvl in avail:
+            if st.button(f"{lvl['icon']} Đăng ký {lvl['name']}",key=f"enr_{lvl['id']}"):
+                st.session_state.pending_school=lvl["id"]; st.rerun()
+        if not avail: st.caption("Chưa có cấp học phù hợp.")
+    if G["edu"]["grades"]:
+        st.markdown("**📋 Lịch Sử:**")
+        for g in G["edu"]["grades"]: st.markdown(f"- {g['school']}: {g['result']} {g['grade']}")
+
+def _render_school_choice(G):
+    lid=st.session_state.pending_school
+    lvl=next((e for e in EDU_LEVELS if e["id"]==lid),None)
+    if not lvl: st.session_state.pending_school=None; return
+    st.markdown(f"### {lvl['icon']} Chọn Trường {lvl['name']}")
+    st.markdown(f"Bạn **{G['age']} tuổi** – Hãy chọn trường phù hợp!")
+    tiers=["","⭐","⭐⭐","⭐⭐⭐","⭐⭐⭐⭐"]
+    for sch in lvl["schools"]:
+        af=sch["costYear"]==0 or G["money"]>=sch["costYear"]
+        mi=not sch.get("minIQ") or G["iq"]>=sch.get("minIQ",0)
+        cost="Miễn phí" if sch["costYear"]==0 else f"{fmt(sch['costYear'])}/năm"
+        lbl=f"{sch['name']} {tiers[sch.get('tier',1)]} | +{sch['iq_gain']} IQ | {cost}"
+        if not af or not mi:
+            why=("💸 Không đủ tiền" if not af else "")+(f" 🧠 IQ cần {sch.get('minIQ')}" if not mi else "")
+            st.markdown(f"🔒 ~~{sch['name']}~~ {why}")
+        else:
+            if st.button(f"✅ {lbl}",key=f"sc_{sch['id']}"):
+                G["edu"].update({"currentLevelId":lid,"school":sch["id"],"yearInSchool":0})
+                show_notif(f"✅ Đăng ký {sch['name']}!"); st.session_state.pending_school=None; st.rerun()
+    if st.button("🚪 Không đi học cấp này"):
+        st.session_state.pending_school=None; st.rerun()
+
+def _tab_farm(G):
+    st.markdown("#### 🌾 Nông Trại")
+    cols=st.columns(3)
+    for i,fi in enumerate(FARM_ITEMS):
+        cnt=G["farm"].get(fi["id"],0); sick=G["farmSick"].get(fi["id"],False)
+        bdr="border:2px solid #e74c3c" if sick else "border:1px solid rgba(46,204,113,.3)"
+        with cols[i%3]:
+            st.markdown(f'<div style="background:rgba(0,80,0,.2);{bdr};border-radius:10px;padding:8px;text-align:center;margin-bottom:6px;"><div style="font-size:1.5rem;">{fi["icon"]}</div><div style="font-size:.75rem;">{fi["name"]}</div><div style="font-size:1.1rem;font-weight:800;color:#ffd700;">{cnt}</div>{"<div style=\\'font-size:.65rem;color:#e74c3c;\\'>🦠 DỊCH!</div>" if sick else ""}</div>',unsafe_allow_html=True)
+            b1,b2=st.columns(2)
+            with b1:
+                if st.button(f"+",key=f"bf_{fi['id']}"):
+                    if G["money"]>=fi["cost"]: G["money"]-=fi["cost"]; G["farm"][fi["id"]]=cnt+1; st.rerun()
+                    else: show_notif(f"💸 Cần {fmt(fi['cost'])} VNĐ!")
+            with b2:
+                if sick and st.button("💊",key=f"bh_{fi['id']}"):
+                    cure=fi["cost"]*2
+                    if G["money"]>=cure: G["money"]-=cure; G["farmSick"][fi["id"]]=False; show_notif(f"✅ {fi['name']} khỏi bệnh!"); st.rerun()
+                    else: show_notif(f"💸 Cần {fmt(cure)} VNĐ!")
+    st.caption("Giá: "+" | ".join(f"{fi['icon']}{fmt(fi['cost'])}" for fi in FARM_ITEMS))
+
+def _tab_shop(G):
+    st.markdown(f"#### 🛒 Cửa Hàng &nbsp; 💰 **{fmt(G['money'])} VNĐ**")
+    c1,c2=st.columns(2)
+    for i,item in enumerate(SHOP_ITEMS):
+        with (c1 if i%2==0 else c2):
+            can=G["money"]>=item["cost"]
+            if st.button(f"{item['name']}\n{fmt(item['cost'])} VNĐ",key=f"sh_{item['id']}",disabled=not can,use_container_width=True):
+                G["money"]-=item["cost"]; eff=item["effect"]
+                if eff.get("hp"):       G["hp"]    =clamp(G["hp"]    +eff["hp"],    0,100)
+                if eff.get("iq"):       G["iq"]    =clamp(G["iq"]    +eff["iq"],    0,iq_max(G))
+                if eff.get("eq"):       G["eq"]    =clamp(G["eq"]    +eff["eq"],    0,eq_max(G))
+                if eff.get("happy"):    G["happy"] =clamp(G["happy"] +eff["happy"], 0,100)
+                if eff.get("stress"):   G["stress"]=clamp(G["stress"]+eff["stress"],0,100)
+                if eff.get("vaccine"):  G["hasVaccine"]=True
+                if eff.get("pesticide"):G["hasPesticide"]=True
+                show_notif(f"✅ {item['name']}!"); st.rerun()
+
+def _tab_life(G):
+    st.markdown("#### 🏠 Nhà Ở")
+    ch=G.get("house")
+    st.markdown(f"Đang ở: **{ch['icon']+' '+ch['name'] if ch else '🏚️ Chưa có'}**")
+    for h in HOUSES:
+        own=ch and ch["id"]==h["id"]
+        cost_s=f"Thuê {fmt(h['costYear'])}/năm" if h["cost"]==0 else f"{fmt(h['cost'])} VNĐ"
+        lbl=f"{h['icon']} {h['name']} – {cost_s} | +{h['happy']} HP"
+        if own: st.success(f"✓ {lbl}")
+        elif not own and (h["cost"]==0 or G["money"]>=h["cost"]):
+            if st.button(f"🏠 Mua {lbl}",key=f"bh_{h['id']}"):
+                if h["cost"]>0: G["money"]-=h["cost"]
+                G["house"]=h; G["happy"]=clamp(G["happy"]+h["happy"],0,100)
+                add_log(G,G["age"],f"🏠 Mua {h['name']}","good"); show_notif(f"🏠 {h['name']}!"); st.rerun()
+        else: st.markdown(f"🔒 {lbl}")
+    st.markdown("#### 🚗 Phương Tiện")
+    cc=G.get("car")
+    st.markdown(f"Đang dùng: **{cc['icon']+' '+cc['name'] if cc else '🚶 Đi bộ'}**")
+    for c in CARS:
+        own=cc and cc["id"]==c["id"]
+        if own: st.success(f"✓ {c['icon']} {c['name']}")
+        elif G["money"]>=c["cost"] and G["age"]>=18:
+            if st.button(f"🚗 Mua {c['icon']} {c['name']} – {fmt(c['cost'])} VNĐ",key=f"bc_{c['id']}"):
+                G["money"]-=c["cost"]; G["car"]=c; G["happy"]=clamp(G["happy"]+8,0,100)
+                add_log(G,G["age"],f"{c['icon']} Mua {c['name']}","good"); show_notif(f"{c['icon']} {c['name']}!"); st.rerun()
+        else: st.markdown(f"🔒 {c['icon']} {c['name']} – {fmt(c['cost'])} VNĐ")
+
+def _tab_marriage(G):
+    st.markdown("#### 💑 Hôn Nhân & Gia Đình")
+    if not G["married"]:
+        st.markdown(f"💔 **Độc thân** | EQ hiện tại: **{G['eq']}** (cần ≥100)")
+        can=G["age"]>=18 and G["eq"]>=100
+        if st.button("💑 Tìm Bạn Đời & Kết Hôn (-30tr)",disabled=not can):
+            pool=FEMALE_NAMES if G["gender"]=="Nam" else MALE_NAMES
+            avail=[n for n in pool if n not in G["usedSpouseNames"]]
+            nm=random.choice(avail if avail else pool)
+            G["usedSpouseNames"].append(nm); G["married"]=True; G["spouse"]=nm
+            G["happy"]=clamp(G["happy"]+20,0,100); G["eq"]=clamp(G["eq"]+10,0,eq_max(G))
+            G["money"]=max(0,G["money"]-30_000_000)
+            add_log(G,G["age"],f"💑 Kết hôn với {nm}! -30tr","good"); show_notif(f"💍 Kết hôn với {nm}!"); st.rerun()
+    else:
+        gl="👰 Vợ" if G["gender"]=="Nam" else "🤵 Chồng"
+        st.success(f"💑 {gl}: **{G['spouse']}** | 👶 {G['children']} con")
+        can_c=G["children"]<4 and 22<=G["age"]<=50
+        if st.button("👶 Sinh thêm con (-5tr)",disabled=not can_c):
+            if G["money"]<5_000_000: show_notif("💸 Cần ít nhất 5tr!")
+            else:
+                G["children"]+=1; G["money"]-=5_000_000
+                G["happy"]=clamp(G["happy"]+12,0,100); G["stress"]=clamp(G["stress"]+8,0,100)
+                add_log(G,G["age"],f"👶 Con thứ {G['children']} chào đời!","good"); show_notif(f"👶 Con thứ {G['children']}!"); st.rerun()
+        if st.button("💔 Ly Hôn (-50tr, -20 HP)"):
+            G["money"]=max(0,G["money"]-50_000_000); G["happy"]=clamp(G["happy"]-20,0,100)
+            G["eq"]=clamp(G["eq"]-15,0,eq_max(G)); add_log(G,G["age"],f"💔 Ly hôn với {G['spouse']}","bad")
+            G["married"]=False; G["spouse"]=None; show_notif("💔 Đã ly hôn..."); st.rerun()
+
+def _tab_stock(G):
+    st.markdown("#### 📈 Thị Trường Chứng Khoán")
+    if G["age"]<18: st.warning("🔞 Phải 18+ mới giao dịch được!"); return
+    st.warning("⚠️ ĐẦU TƯ CÓ RỦI RO CAO")
+    pv=sum(G["stockPrices"].get(s["id"],0)*G["stockHoldings"].get(s["id"],0) for s in STOCKS)
+    st.markdown(f"💰 **{fmt(G['money'])} VNĐ** | 📦 Danh mục: **{fmt(pv)} VNĐ**")
+    if st.button("🔄 Cập Nhật Giá"):
+        _update_stocks(G); show_notif("📊 Giá đã cập nhật!"); st.rerun()
+    for s in STOCKS:
+        price=G["stockPrices"].get(s["id"],s["basePrice"]); held=G["stockHoldings"].get(s["id"],0)
+        with st.expander(f"{s['icon']} {s['id']} – {price:,} VNĐ/CP | Giữ: {held}"):
+            qty=st.number_input("Số CP",min_value=1,value=10,step=10,key=f"q_{s['id']}")
+            b1,b2=st.columns(2)
+            with b1:
+                if st.button(f"🔵 MUA ({fmt(price*qty)})",key=f"bs_{s['id']}"):
+                    if G["money"]<price*qty: show_notif(f"💸 Cần {fmt(price*qty)} VNĐ!")
+                    else:
+                        G["money"]-=price*qty; G["stockHoldings"][s["id"]]=held+qty
+                        G["stockHistory"].append({"text":f"{qty} {s['id']} @{fmt(price)} -{fmt(price*qty)}","type":"buy"})
+                        add_log(G,G["age"],f"📈 Mua {qty} {s['id']}: -{fmt(price*qty)}","good"); show_notif(f"📈 Mua {qty} CP!"); st.rerun()
+            with b2:
+                if st.button(f"🟡 BÁN ({fmt(price*min(qty,held))})",key=f"ss_{s['id']}",disabled=held<qty):
+                    earned=price*qty; G["money"]+=earned; G["stockHoldings"][s["id"]]-=qty
+                    G["stockHistory"].append({"text":f"{qty} {s['id']} @{fmt(price)} +{fmt(earned)}","type":"sell"})
+                    add_log(G,G["age"],f"💰 Bán {qty} {s['id']}: +{fmt(earned)}","good"); show_notif(f"💰 +{fmt(earned)}!"); st.rerun()
+    if G["stockHistory"]:
+        st.markdown("**📋 Lịch Sử:**")
+        for h in reversed(G["stockHistory"][-8:]):
+            clr="#3498db" if h["type"]=="buy" else "#f39c12"
+            st.markdown(f'<span style="color:{clr};font-size:.8rem;">{"🔵" if h["type"]=="buy" else "🟡"} {h["text"]}</span>',unsafe_allow_html=True)
+
+def _tab_lottery(G):
+    st.markdown("#### 🎫 Xổ Số Cào May Mắn")
+    st.markdown(f"💰 **{fmt(G['money'])} VNĐ** | Mỗi vé 100.000 VNĐ")
+    ls=G.get("lotteryStats",{"bought":0,"won":0,"totalWon":0})
+    if ls["bought"]>0: st.caption(f"Đã mua {ls['bought']} vé · Thắng {ls['won']} lần · Tổng: {fmt(ls['totalWon'])} VNĐ")
+    ticket=st.session_state.lotto_ticket; rev=st.session_state.lotto_rev
+    if not ticket:
+        if st.button("🎫 Mua Vé (100.000 VNĐ)",use_container_width=True):
+            t,msg=buy_lottery(G)
+            if t: st.session_state.lotto_ticket=t; st.session_state.lotto_rev=[False,False,False]; st.session_state.lotto_used=False
+            show_notif(msg); st.rerun()
+    else:
+        st.markdown("**✨ VÉ CỦA BẠN:**")
+        cols=st.columns(3)
+        for i in range(3):
+            with cols[i]:
+                if rev[i]:
+                    st.markdown(f'<div style="background:rgba(255,215,0,.15);border:2px solid #ffd700;border-radius:12px;height:80px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;">{ticket[i]}</div>',unsafe_allow_html=True)
+                else:
+                    if st.button("❓",key=f"lt_{i}",use_container_width=True):
+                        st.session_state.lotto_rev[i]=True; st.rerun()
+        if all(st.session_state.lotto_rev):
+            prize,msg=check_lottery(G,ticket)
+            (st.success if prize>0 else st.error)(f"{'🎉' if prize>0 else '😔'} {msg}" + (f" | +{fmt(prize)} VNĐ!" if prize>0 else ""))
+            if st.button("🔄 Mua Vé Mới"):
+                st.session_state.lotto_ticket=None; st.session_state.lotto_rev=[False,False,False]; st.session_state.lotto_used=False; st.rerun()
+    st.markdown("---**🏆 Giải:** 🌟🌟🌟=50tr | 💎💎💎=20tr | 7️⃣7️⃣7️⃣=10tr | 🍀🍀🍀=5tr | 🎯🎯🎯=2tr | 2 giống=300k**")
+
+def _tab_profile(G):
+    st.markdown("#### 🪪 Căn Cước Công Dân")
+    face=("👦" if G["age"]<18 else "👨" if G["age"]<60 else "🧓") if G["gender"]=="Nam" else ("👧" if G["age"]<18 else "👩" if G["age"]<60 else "👵")
+    job_name=next((j["name"] for j in JOBS if j["id"]==G.get("job")),"Chưa xác định")
+    st.markdown(f"""<div class="cccd">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;border-bottom:1px solid rgba(200,164,21,.4);padding-bottom:10px;">
+        <span style="font-size:2rem;">🇻🇳</span>
+        <div><div style="font-size:.6rem;color:#c8a415;letter-spacing:1px;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:.9rem;font-weight:800;color:white;">CĂN CƯỚC CÔNG DÂN</div></div>
+      </div>
+      <div style="display:flex;gap:12px;">
+        <div style="width:70px;height:90px;background:linear-gradient(135deg,#2c3e50,#34495e);border:2px solid #c8a415;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;flex-shrink:0;">{face}</div>
+        <div style="font-size:.82rem;color:white;">
+          <b style="color:#c8a415;">Họ tên:</b> {G['name'].upper()}<br>
+          <b style="color:#c8a415;">Giới tính:</b> {G['gender']}<br>
+          <b style="color:#c8a415;">Quê quán:</b> {G['hometown']}<br>
+          <b style="color:#c8a415;">Học vấn:</b> {get_edu_name(G)}<br>
+          <b style="color:#c8a415;">Nghề:</b> {job_name}<br>
+          <b style="color:#c8a415;">Hôn nhân:</b> {'Đã kết hôn' if G['married'] else 'Độc thân'}
+        </div></div>
+      <div style="font-size:1rem;font-weight:800;color:#c8a415;letter-spacing:3px;text-align:center;margin-top:10px;font-family:monospace;">{G['cccdId']}</div>
+    </div>""",unsafe_allow_html=True)
+    c1,c2,c3=st.columns(3)
+    c1.metric("🧠 IQ",G["iq"]); c2.metric("❤️ EQ",G["eq"]); c3.metric("💪 SK",G["hp"])
+    c1.metric("😊 Happy",G["happy"]); c2.metric("💰 Tiền",fmt(G["money"])); c3.metric("👶 Con",G["children"])
+    st.markdown("#### 📋 Sổ Hộ Khẩu")
+    import pandas as pd
+    members=[{"Quan hệ":"Chủ hộ","Họ tên":f"{'👦' if G['gender']=='Nam' else '👧'} {G['name']}","Giới tính":G["gender"]}]
+    if G.get("married") and G.get("spouse"):
+        members.append({"Quan hệ":"Vợ/Chồng","Họ tên":f"{'👩' if G['gender']=='Nam' else '👨'} {G['spouse']}","Giới tính":"Nữ" if G["gender"]=="Nam" else "Nam"})
+    for i in range(G.get("children",0)):
+        members.append({"Quan hệ":"Con","Họ tên":f"👶 Con {i+1}","Giới tính":"Nam" if i%2==0 else "Nữ"})
+    st.dataframe(pd.DataFrame(members),use_container_width=True,hide_index=True)
+
+def _tab_lb():
+    st.markdown("#### 🏆 Bảng Xếp Hạng")
+    import pandas as pd; lb=load_lb()
+    t1,t2=st.tabs(["🎂 Tuổi Thọ Cao Nhất","💰 Tài Sản Nhiều Nhất"])
+    with t1:
+        if lb["age"]:
+            st.dataframe(pd.DataFrame([{"#":i+1,"Người Chơi":e["player"],"Nhân Vật":e["charName"],"Tuổi":e["age"],"Gia Đình":e["family"],"Tố Chất":e["talent"]} for i,e in enumerate(lb["age"][:20])]),use_container_width=True,hide_index=True)
+        else: st.info("Chưa có dữ liệu.")
+    with t2:
+        if lb["money"]:
+            st.dataframe(pd.DataFrame([{"#":i+1,"Người Chơi":e["player"],"Nhân Vật":e["charName"],"Tài Sản":fmt(e["money"])+" VNĐ","Học Vấn":e["edu"]} for i,e in enumerate(lb["money"][:20])]),use_container_width=True,hide_index=True)
+        else: st.info("Chưa có dữ liệu.")
+
+# ── DEATH ─────────────────────────────────
+def screen_death():
+    G=st.session_state.G
+    st.markdown('<div style="text-align:center;font-size:2.2rem;color:#c0392b;font-weight:800;">💀 Bạn Đã Qua Đời</div>',unsafe_allow_html=True)
+    st.markdown("---")
+    if G:
+        em="👦" if G["gender"]=="Nam" else "👧"
+        c1,c2,c3=st.columns(3)
+        c1.metric("🎂 Tuổi",G["age"]); c2.metric("💰 Tài Sản",fmt(G.get("totalMoney",G["money"]))+" VNĐ"); c3.metric("👶 Con",G.get("children",0))
+        st.markdown(f"**{em} {G['name']}** – {G['family']['name']} – {G['hometown']}")
+        st.markdown(f"🎓 Học vấn: **{get_edu_name(G)}**")
+        st.error(f"☠️ {st.session_state.last_death}")
+        descs=["Cuộc đời ngắn ngủi...","Bình dị nhưng đáng nhớ.","Một cuộc đời trọn vẹn.","Dài lâu và phong phú!","🌟 Trường thọ phúc đức!"]
+        st.info(descs[0 if G["age"]<30 else 1 if G["age"]<50 else 2 if G["age"]<70 else 3 if G["age"]<90 else 4])
+        st.markdown("**📋 Nhật ký cuối:**"); render_log(G,n=10)
+    if st.button("🔄 Chơi Lại Từ Đầu",use_container_width=True,type="primary"):
+        for k,v in {"G":None,"season_events":[],"pending_school":None,"lotto_ticket":None,"lotto_rev":[False,False,False],"lotto_used":False,"screen":"intro"}.items():
+            st.session_state[k]=v
+        st.rerun()
+
+# ── ROUTER ────────────────────────────────
+{"login":screen_login,"intro":screen_intro,"birth":screen_birth,"game":screen_game,"death":screen_death}[st.session_state.screen]()
